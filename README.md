@@ -1,62 +1,56 @@
-# 🍳 Ten-Minute Fridge Chef
+# 🍳 Ten-Minute Fridge Chef (React)
 
-Snap a photo of your fridge and let AI turn it into quick, delicious recipes — in 10 minutes or less. Powered by Google Gemini.
+Snap a photo of your fridge and let AI turn it into quick, delicious recipes — in 10 minutes or less. Built with **React + Vite**, powered by **Google Gemini**.
 
 ## ✨ Features
 
+- **Landing page** with feature highlights and a sponsored slot.
 - **Snap & Detect** — upload or photograph your fridge; the AI identifies your ingredients.
-- **Multiple dish ideas** — get 3–5 candidate dishes per scan and pick the one you want from a popup.
+- **Make Your Own Meal** — a chat-style section: type any dish and get the full ingredient list, prep time and steps.
+- **Multiple dish ideas** — get 3–5 candidate dishes per scan and pick one from a popup.
 - **Healthy Mode** — high-protein, wholesome recipes with per-serving nutrition estimates.
-- **Indian-first** — biased toward authentic, popular Indian dishes (works for continental too).
-- **Taste controls** — cuisine, spice level, veg/non-veg, optional morning drink.
+- **Indian-first** bias (works for continental too), plus cuisine / spice / veg-non-veg / morning-drink controls.
+- **Model picker** — choose the Gemini model; it's validated with your key before use.
 - **Built-in 10-minute cooking timer** with a radial progress ring and alerts.
-- **Elaborate Steps** — expand any recipe into detailed, timed instructions on demand.
-- **Light / Dark theme** toggle (remembers your choice).
+- **Elaborate Steps** on demand, **light/dark theme**, and full **back-button routing**.
 
-## 🗂️ Project structure
+## 🗂️ Tech
 
 ```
-index.html      # App markup (single-page, multi-view)
-style.css       # Styling, theming, animations
-app.js          # App logic + Gemini API client (runs entirely in the browser)
-vercel.json     # Static hosting config for Vercel
+index.html            # Vite entry
+src/
+  main.jsx            # React bootstrap
+  App.jsx             # State, routing, API orchestration
+  styles.css          # Full design system (light/dark, animations)
+  lib/gemini.js       # Gemini API client + prompts
+  hooks/              # useTheme, useTimer
+  components/
+    Header.jsx, DishModal.jsx
+    screens/          # Landing, ApiKey, Dashboard, Loading, Recipe, MakeMeal
 ```
 
-The app is **fully static** — all Gemini calls are made client-side from the browser. The `server/` folder is a placeholder and is not required to run the app.
+The app is a **static SPA** — all Gemini calls are made client-side from the browser.
 
-## 🔑 Getting a Gemini API key
+## 🔑 Gemini API key
 
 1. Go to [Google AI Studio](https://aistudio.google.com/).
-2. Sign in and click **Create API Key**.
-3. Paste it into the app on first launch. It is stored only in your browser's `localStorage`.
+2. Sign in → **Create API Key**.
+3. Paste it into the app when you start scanning. It's stored only in your browser's `localStorage`.
 
 ## 🚀 Run locally
 
-Because it's static, just serve the folder with any static server:
-
 ```bash
-npx serve .
-# or
-python -m http.server 8000
+npm install
+npm run dev      # start Vite dev server
+npm run build    # production build -> dist/
+npm run preview  # preview the production build
 ```
-
-Then open the printed URL. (Opening `index.html` directly also works, though a local server is recommended for camera access.)
 
 ## ☁️ Deploy to Vercel
 
-This repo is Vercel-ready via `vercel.json` (no build step).
-
-**Option A — Dashboard:** Import the GitHub repo at [vercel.com/new](https://vercel.com/new) and deploy. Framework preset: **Other**.
-
-**Option B — CLI:**
-
-```bash
-npm i -g vercel
-vercel        # preview
-vercel --prod # production
-```
+Zero-config — Vercel auto-detects Vite. Import the repo at [vercel.com/new](https://vercel.com/new) (Framework preset: **Vite**, Build: `npm run build`, Output: `dist`). `vercel.json` is included.
 
 ## ⚠️ Notes
 
-- The API key lives in the user's browser only. For a shared/production deployment, consider proxying Gemini through a backend so the key is never exposed client-side.
+- The API key lives in the user's browser only. For a shared/production deployment, proxy Gemini through a backend so the key isn't exposed client-side.
 - Nutrition figures are AI estimates — treat them as guidance, not exact values.
