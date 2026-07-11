@@ -1,5 +1,7 @@
 # 🍳 Ten-Minute Fridge Chef (React)
 
+**🔗 Live demo: https://fridge-detection-app.vercel.app**
+
 Snap a photo of your fridge and let AI turn it into quick, delicious recipes — in 10 minutes or less. Built with **React + Vite**, powered by **Google Gemini**.
 
 ## ✨ Features
