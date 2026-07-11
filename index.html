@@ -11,7 +11,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <!-- FontAwesome for beautiful icon elements -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 
@@ -22,7 +22,7 @@
   <div class="app-container">
     <!-- Header -->
     <header class="app-header">
-      <div class="logo">
+      <div class="logo" id="btn-home" title="Back to home" role="button" tabindex="0">
         <i class="fa-solid fa-kitchen-set logo-icon"></i>
         <h1>Ten-Minute Fridge Chef</h1>
       </div>
@@ -39,6 +39,9 @@
 
     <!-- VIEW 1: API Key Setup / Walkthrough -->
     <section id="screen-api-key" class="app-screen active">
+      <div class="screen-topbar">
+        <button class="btn-back" data-nav="landing"><i class="fa-solid fa-arrow-left"></i> Back to Home</button>
+      </div>
       <div class="card setup-card">
         <div class="card-header text-center">
           <div class="key-icon-wrapper">
@@ -70,6 +73,19 @@
                   <i class="fa-solid fa-eye"></i>
                 </button>
               </div>
+            </div>
+            <div class="form-group">
+              <label for="select-model">Choose a Gemini Model</label>
+              <div class="input-wrapper">
+                <i class="fa-solid fa-microchip input-icon"></i>
+                <select id="select-model" class="model-select">
+                  <option value="gemini-3.1-flash-lite">Flash Lite — Fastest &amp; most affordable (recommended)</option>
+                  <option value="gemini-3.1-flash">Flash — Balanced speed &amp; quality</option>
+                  <option value="gemini-3.1-pro">Pro — Highest quality, slower</option>
+                </select>
+                <i class="fa-solid fa-chevron-down select-caret"></i>
+              </div>
+              <p class="field-hint">The model is validated with your key before you continue.</p>
             </div>
             <button type="submit" id="btn-save-key" class="btn btn-primary btn-block">
               <span>Save & Get Cooking</span>
@@ -189,6 +205,9 @@
 
     <!-- VIEW 2: Dashboard / Input Preferences -->
     <section id="screen-dashboard" class="app-screen">
+      <div class="screen-topbar">
+        <button class="btn-back" data-nav="landing"><i class="fa-solid fa-arrow-left"></i> Back to Home</button>
+      </div>
       <div class="dashboard-grid">
         <!-- Left Column: Input Selection -->
         <div class="card capture-card">
@@ -374,6 +393,9 @@
 
     <!-- VIEW 4: Recipe Results View -->
     <section id="screen-recipe" class="app-screen">
+      <div class="screen-topbar">
+        <button class="btn-back" data-nav="dashboard"><i class="fa-solid fa-arrow-left"></i> Back to Scanner</button>
+      </div>
       <div class="recipe-container-grid">
         <!-- Sidebar: Ingredient list & timer -->
         <div class="recipe-sidebar-col">
@@ -543,7 +565,7 @@
 
   <audio id="audio-timer-alert" src="https://assets.mixkit.co/active_storage/sfx/2869/2869-84.wav" preload="auto"></audio>
 
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=5"></script>
 
   <!-- Theme toggle (self-contained, persists to localStorage) -->
   <script>

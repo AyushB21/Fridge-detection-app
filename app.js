@@ -6,6 +6,7 @@
 // State Management
 const state = {
   apiKey: localStorage.getItem('fridge_chef_gemini_key') || '',
+  model: localStorage.getItem('fridge_chef_gemini_model') || 'gemini-3.1-flash-lite',
   currentImageBase64: '', // stores jpeg mime base64 data
   detectedIngredients: [],
   cuisine: 'any',
@@ -19,7 +20,9 @@ const state = {
   timerIsRunning: false,
   stream: null, // camera media stream
   lastRecipeTitle: '', // for the "Elaborate Steps" feature
-  dishOptions: [] // candidate dishes shown in the picker popup
+  dishOptions: [], // candidate dishes shown in the picker popup
+  pendingAfterKey: 'dashboard', // where to go after the API key is saved
+  recipeReady: false // whether a recipe has been rendered this session
 };
 
 // SVG Timer Progress Ring Constant (radius 85)
@@ -40,6 +43,7 @@ const elements = {
   apiKeyScreen: {
     form: document.getElementById('api-key-form'),
     input: document.getElementById('input-api-key'),
+    selectModel: document.getElementById('select-model'),
     toggleVisibility: document.getElementById('btn-toggle-key-visibility'),
     error: document.getElementById('api-key-error')
   },
@@ -108,43 +112,104 @@ const elements = {
 /* ==========================================================================
    Screen Navigation & Initial Setup
    ========================================================================== */
-function showScreen(screenId) {
+// Hash <-> screen maps for browser history (loading is transient, no hash).
+const SCREEN_HASH = { landing: '#home', apiKey: '#setup', dashboard: '#scan', recipe: '#recipe' };
+const HASH_SCREEN = { '#home': 'landing', '#setup': 'apiKey', '#scan': 'dashboard', '#recipe': 'recipe' };
+
+function showScreen(screenId, updateHistory = true) {
   // Hide all screens
   Object.values(elements.screens).forEach(screen => {
     screen.classList.remove('active');
   });
   // Show target screen
   elements.screens[screenId].classList.add('active');
-  
+
   // Stop camera stream if we transition away from dashboard
   if (screenId !== 'dashboard') {
     stopCameraStream();
   }
+
+  // Keep the URL hash / browser history in sync for navigable screens.
+  if (updateHistory) {
+    const hash = SCREEN_HASH[screenId];
+    if (hash) {
+      const entry = { screenId };
+      if (location.hash !== hash) {
+        history.pushState(entry, '', hash);
+      } else {
+        history.replaceState(entry, '', hash);
+      }
+    }
+  }
 }
 
-// Initial Navigation Routing
+function getActiveScreenId() {
+  return Object.keys(elements.screens).find(k => elements.screens[k].classList.contains('active'));
+}
+
+// Central navigation helper with API-key gating.
+function navTo(screenId) {
+  if (screenId === 'dashboard' && !state.apiKey) {
+    state.pendingAfterKey = 'dashboard';
+    screenId = 'apiKey';
+  }
+  hideDishModal();
+  showScreen(screenId);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// Browser Back / Forward support
+window.addEventListener('popstate', (e) => {
+  let screenId = (e.state && e.state.screenId) || HASH_SCREEN[location.hash] || 'landing';
+  // Gate screens that aren't valid in the current state.
+  if (screenId === 'dashboard' && !state.apiKey) screenId = 'landing';
+  if (screenId === 'apiKey' && state.apiKey && getActiveScreenId() !== 'apiKey') {
+    // allow, user may want to change key
+  }
+  if (screenId === 'recipe' && !state.recipeReady) screenId = state.apiKey ? 'dashboard' : 'landing';
+  hideDishModal();
+  showScreen(screenId, false);
+});
+
+// Initial Navigation Routing — Landing is always the entry point.
 function initApp() {
   if (state.apiKey) {
     elements.apiKeyScreen.input.value = state.apiKey;
-    showScreen('landing');
-  } else {
-    showScreen('apiKey');
   }
+  // Reflect the saved model choice in the selector.
+  if (elements.apiKeyScreen.selectModel) {
+    elements.apiKeyScreen.selectModel.value = state.model;
+  }
+  let target = HASH_SCREEN[location.hash] || 'landing';
+  if (target === 'dashboard' && !state.apiKey) target = 'landing';
+  if (target === 'recipe') target = state.apiKey ? 'landing' : 'landing'; // no recipe on fresh load
+  showScreen(target);
 }
 
-// Landing page -> Scanner (dashboard)
+// Landing page -> Scanner (asks for the API key first if we don't have one yet)
 ['btn-start-scanning', 'btn-start-scanning-2'].forEach(id => {
   const btn = document.getElementById(id);
   if (btn) {
-    btn.addEventListener('click', () => {
-      showScreen('dashboard');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    });
+    btn.addEventListener('click', () => navTo('dashboard'));
   }
+});
+
+// Clickable logo = home, plus any [data-nav] back buttons.
+const btnHome = document.getElementById('btn-home');
+if (btnHome) {
+  btnHome.addEventListener('click', () => navTo('landing'));
+  btnHome.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navTo('landing'); }
+  });
+}
+document.querySelectorAll('[data-nav]').forEach(btn => {
+  btn.addEventListener('click', () => navTo(btn.dataset.nav));
 });
 
 // Event Listeners for API Key Management
 elements.header.btnChangeKey.addEventListener('click', () => {
+  const current = getActiveScreenId();
+  state.pendingAfterKey = (current && current !== 'apiKey') ? current : 'dashboard';
   showScreen('apiKey');
 });
 
@@ -158,17 +223,21 @@ elements.apiKeyScreen.form.addEventListener('submit', async (e) => {
   e.preventDefault();
   const key = elements.apiKeyScreen.input.value.trim();
   if (!key) return;
+  const model = elements.apiKeyScreen.selectModel ? elements.apiKeyScreen.selectModel.value : state.model;
 
   elements.apiKeyScreen.error.classList.add('hidden');
   elements.apiKeyScreen.form.querySelector('button[type="submit"] span').innerText = 'Validating API Key...';
   elements.apiKeyScreen.form.querySelector('button[type="submit"] i').className = 'fa-solid fa-circle-notch fa-spin';
 
-  const validation = await validateGeminiKey(key);
-  
+  const validation = await validateGeminiKey(key, model);
+
   if (validation.success) {
     state.apiKey = key;
+    state.model = model;
     localStorage.setItem('fridge_chef_gemini_key', key);
-    showScreen('landing');
+    localStorage.setItem('fridge_chef_gemini_model', model);
+    showScreen(state.pendingAfterKey || 'dashboard');
+    state.pendingAfterKey = 'dashboard';
   } else {
     elements.apiKeyScreen.error.querySelector('span').innerText = `Validation failed: ${validation.message}`;
     elements.apiKeyScreen.error.classList.remove('hidden');
@@ -180,9 +249,9 @@ elements.apiKeyScreen.form.addEventListener('submit', async (e) => {
 });
 
 // Test key with a fast, cheap content generation call
-async function validateGeminiKey(key) {
+async function validateGeminiKey(key, model = 'gemini-3.1-flash-lite') {
   try {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent?key=${key}`;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`;
     const response = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -440,8 +509,8 @@ function getMimeType(dataUrl) {
 }
 
 async function fetchRecipeFromGemini(revisedIngredients = null) {
-  // Use Gemini 3.1 Flash Lite for multimodal input and quick responses.
-  const modelName = 'gemini-3.1-flash-lite';
+  // Use the user-selected Gemini model for multimodal input and quick responses.
+  const modelName = state.model;
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${state.apiKey}`;
 
   let contentsPayload = [];
@@ -670,6 +739,7 @@ elements.dishModal.overlay.addEventListener('click', (e) => {
    Recipe Page Rendering
    ========================================================================== */
 function renderRecipePage(data) {
+  state.recipeReady = true;
   // Update state with detected ingredients
   if (data.detected_items && data.detected_items.length) {
     state.detectedIngredients = data.detected_items;
@@ -817,7 +887,7 @@ elements.recipeScreen.btnElaborateSteps.addEventListener('click', async () => {
   stepsList.classList.add('elaborate-loading');
 
   try {
-    const modelName = 'gemini-3.1-flash-lite';
+    const modelName = state.model;
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${state.apiKey}`;
 
     const promptText = `You are a professional chef. The user is cooking "${state.lastRecipeTitle}". They need MORE DETAILED step-by-step instructions.
